@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Büyük Çekiliş — QR Katılım & Yönetim Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #070913;
+      color: #f8fafc;
+    }
+    .bg-mesh {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.1) 0%, transparent 45%);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 25px rgba(245, 158, 11, 0.25); }
+      50% { box-shadow: 0 0 55px rgba(245, 158, 11, 0.55); }
+    }
+    .glow-amber {
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .qr-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-mesh min-h-screen flex flex-col antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20 shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerEventTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Yılbaşı Büyük Çekilişi</h1>
+          <p class="text-xs text-slate-400 flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Canlı Katılım Açık
+            </span>
+            <span>•</span>
+            <span id="headerCountText" class="font-semibold text-amber-300">0 Katılımcı</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+        <button data-tab="lobby" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>QR & Katılımcılar</span>
+        </button>
+        <button data-tab="checkin" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>QR Giriş Formu</span>
+        </button>
+        <button data-tab="draw" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="trophy" class="w-4 h-4"></i>
+          <span>Çekiliş Sahnesi</span>
+        </button>
+        <button data-tab="admin" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>Yönetim Paneli</span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Sound & Admin Shortcut Button -->
+      <div class="flex items-center gap-2">
+        <button id="soundToggleBtn" title="Ses Efektlerini Aç/Kapat" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-700 transition">
+          <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>
+          <span id="soundLabel">Ses Açık</span>
+        </button>
+        <button id="quickAdminBtn" title="Yönetim Paneline Git (Kısayol Tuşu: Y)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-bold text-amber-300 transition">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span>Yönetim</span>
+          <kbd class="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-slate-900/90 text-amber-200 border border-amber-400/30">Y</kbd>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- TAB 1: LOBBY (QR + LIVE PARTICIPANTS) -->
+    <section id="tab-lobby" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- QR Code Card -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-6 text-center space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 text-xs font-semibold">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            <span>QR Kod ile Hızlı Katılım</span>
+          </div>
+          <div>
+            <h2 class="text-xl font-extrabold text-white">Katılmak İçin QR Kodu Okutun</h2>
+            <p class="text-sm text-slate-400 mt-1">Telefonunuzun kamerasıyla okutun, adınızı ve soyadınızı girerek çekilişe katılın.</p>
+          </div>
+
+          <div class="mx-auto w-56 h-56 sm:w-64 sm:h-64 bg-white p-4 rounded-2xl shadow-2xl shadow-indigo-500/10 flex items-center justify-center">
+            <div id="lobbyQrBox" class="qr-container w-full h-full"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button id="simulateScanBtn" class="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+              <span>QR Okutarak Giriş Yap</span>
+            </button>
+            <button id="fullscreenQrBtn" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition">
+              <i data-lucide="maximize-2" class="w-4 h-4"></i>
+              <span>Büyüt</span>
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span>Ödül: <strong id="lobbyPrizeName" class="text-amber-300">Sürpriz Büyük Ödül</strong></span>
+            <button id="goToDrawFromLobby" class="text-amber-400 hover:text-amber-300 font-semibold inline-flex items-center gap-1">
+              <span>Çekiliş Ekranı</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Participants Wall -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                <span>Katılımcı Listesi</span>
+                <span id="lobbyCountBadge" class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Giriş yapan tüm katılımcıların ad ve soyadları anlık olarak listelenir.</p>
+            </div>
+            <div class="relative w-full sm:w-56">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="lobbySearchInput" type="text" placeholder="İsim ara..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Participants Grid -->
+          <div id="lobbyParticipantsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[430px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QR CHECK-IN FORM (MOBILE PARTICIPANT VIEW) -->
+    <section id="tab-checkin" class="tab-panel hidden">
+      <div class="max-w-md mx-auto glass-card rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl">
+        <div class="text-center space-y-2">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/25">
+            <i data-lucide="ticket" class="w-7 h-7"></i>
+          </div>
+          <h2 class="text-2xl font-extrabold text-white">Çekiliş Kayıt Ekranı</h2>
+          <p class="text-sm text-slate-400">
+            <span id="checkinEventSubtitle" class="text-indigo-300 font-medium">Yılbaşı Büyük Çekilişi</span> için adınızı ve soyadınızı yazarak giriş yapın.
+          </p>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs text-slate-300">
+            <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>Şu an <strong id="checkinTotalCount" class="text-white">0</strong> katılımcı kayıtlı</span>
+          </div>
+        </div>
+
+        <!-- Check-in Form -->
+        <form id="checkinForm" class="space-y-4">
+          <div>
+            <label for="checkinFirstName" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Adınız *</label>
+            <input id="checkinFirstName" type="text" required maxlength="40" placeholder="Örn: Ahmet" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition" />
+          </div>
+          <div>
+            <label for="checkinLastName" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Soyadınız *</label>
+            <input id="checkinLastName" type="text" required maxlength="40" placeholder="Örn: Yılmaz" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition" />
+          </div>
+          <div>
+            <label for="checkinNote" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Birim / Not (İsteğe Bağlı)</label>
+            <input id="checkinNote" type="text" maxlength="50" placeholder="Örn: Tasarım Ekibi" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            <span>Çekilişe Katıl</span>
+          </button>
+        </form>
+
+        <!-- Success Ticket Card (hidden until submit) -->
+        <div id="checkinSuccessCard" class="hidden animate-pop rounded-2xl bg-gradient-to-br from-emerald-500/15 to-teal-500/10 border border-emerald-400/30 p-5 text-center space-y-3">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+            <i data-lucide="badge-check" class="w-4 h-4"></i>
+            <span>Kaydınız Başarılı!</span>
+          </div>
+          <div>
+            <p class="text-xs text-slate-400 uppercase tracking-wider">Katılımcı</p>
+            <h3 id="ticketHolderName" class="text-xl font-extrabold text-white mt-0.5"></h3>
+          </div>
+          <div class="py-2.5 px-4 rounded-xl bg-slate-950/60 border border-slate-800 inline-block">
+            <p class="text-[11px] text-slate-400 uppercase tracking-widest">Bilet Numaranız</p>
+            <p id="ticketNumberDisplay" class="text-2xl font-black text-amber-400 tracking-wider"></p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-2">
+            <button id="checkinAnotherBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+              Yeni Kişi Kaydet
+            </button>
+            <button id="checkinViewListBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-400/30 text-xs font-semibold transition">
+              Katılımcı Listesini Gör
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SUSPENSEFUL DRAW STAGE -->
+    <section id="tab-draw" class="tab-panel hidden space-y-6">
+      <div class="glass-card rounded-3xl p-6 sm:p-10 text-center space-y-6 relative overflow-hidden">
+        <!-- Top Info Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+          <div class="text-left">
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Aktif Ödül</span>
+            <h2 id="drawPrizeDisplay" class="text-xl sm:text-2xl font-extrabold text-white">Sürpriz Büyük Ödül</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-right">
+              <p class="text-[11px] text-slate-400">Çekilişe Uygun</p>
+              <p id="drawEligibleCount" class="text-lg font-extrabold text-emerald-400">0 Kişi</p>
+            </div>
+            <div class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-left">
+              <label for="suspenseSelect" class="block text-[11px] text-slate-400">Heyecan Süresi</label>
+              <select id="suspenseSelect" class="bg-transparent text-sm font-bold text-amber-300 focus:outline-none cursor-pointer">
+                <option value="5" class="bg-slate-900">5 Saniye (Hızlı)</option>
+                <option value="8" selected class="bg-slate-900">8 Saniye (İdeal)</option>
+                <option value="12" class="bg-slate-900">12 Saniye (Yüksek Gerilim)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Suspense Spotlight Arena -->
+        <div class="max-w-2xl mx-auto py-4 space-y-5">
+          <!-- Status Message -->
+          <div id="drawStatusPill" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-800/90 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-300">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+            <span id="drawStatusText">Çekilişi başlatmaya hazır</span>
+          </div>
+
+          <!-- Rolling Name Box -->
+          <div id="spotlightBox" class="relative rounded-3xl bg-slate-950/90 border-2 border-slate-800 p-8 sm:p-12 min-h-[210px] flex flex-col items-center justify-center transition-all duration-300">
+            <div id="countdownNumber" class="hidden text-7xl sm:text-8xl font-black text-amber-400 drop-shadow-lg">3</div>
+            <div id="rollingTicketTag" class="hidden text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 mb-3">#101</div>
+            <div id="rollingNameDisplay" class="text-3xl sm:text-5xl font-black tracking-tight text-white break-words max-w-full">
+              Hazır mısınız?
+            </div>
+            <p id="rollingSubtext" class="text-sm text-slate-400 mt-3">Kazanan hemen açıklanmaz; geri sayım ve heyecanlı eleme sonrası belli olur.</p>
+          </div>
+
+          <!-- Progress Bar during suspense -->
+          <div id="suspenseProgressWrap" class="hidden space-y-1.5">
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="suspenseProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-amber-400 to-emerald-400 transition-all duration-100" style="width: 0%"></div>
+            </div>
+            <p id="suspensePhaseText" class="text-xs font-medium text-amber-300/90">İsimler karıştırılıyor...</p>
+          </div>
+
+          <!-- Draw Action Button -->
+          <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <button id="startDrawBtn" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-lg shadow-xl shadow-amber-500/25 transition transform hover:scale-[1.02] active:scale-[0.98] inline-flex items-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+              <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+              <span>Çekilişi Başlat</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winners History -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5 text-amber-400"></i>
+            <span>Kazananlar Listesi</span>
+            <span id="winnersCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">0</span>
+          </h3>
+          <button id="clearWinnersBtn" class="hidden text-xs font-semibold text-rose-400 hover:text-rose-300 transition">
+            Kazanan Geçmişini Temizle
+          </button>
+        </div>
+        <div id="winnersListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN / MANAGEMENT PANEL -->
+    <section id="tab-admin" class="tab-panel hidden space-y-6">
+      <!-- Stats Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium">Toplam Katılımcı</p>
+          <p id="adminStatTotal" class="text-2xl sm:text-3xl font-black text-white mt-1">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium">QR ile Giriş</p>
+          <p id="adminStatQr" class="text-2xl sm:text-3xl font-black text-indigo-400 mt-1">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium">Yönetici Ekledi</p>
+          <p id="adminStatManual" class="text-2xl sm:text-3xl font-black text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium">Kazanan Sayısı</p>
+          <p id="adminStatWinners" class="text-2xl sm:text-3xl font-black text-amber-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Add Participant & Event Settings -->
+        <div class="lg:col-span-4 space-y-6">
+          <!-- Manual Add Form -->
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="user-plus" class="w-4 h-4 text-emerald-400"></i>
+                <span>Katılımcı Ekle</span>
+              </h3>
+              <button id="openBulkAddBtn" type="button" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">
+                + Toplu Ekle
+              </button>
+            </div>
+            <form id="adminAddForm" class="space-y-3">
+              <div>
+                <input id="adminAddFirstName" type="text" required maxlength="40" placeholder="Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div>
+                <input id="adminAddLastName" type="text" required maxlength="40" placeholder="Soyad" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div>
+                <input id="adminAddNote" type="text" maxlength="50" placeholder="Not / Birim (isteğe bağlı)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Listeye Ekle</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Event Settings -->
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+              <i data-lucide="settings" class="w-4 h-4 text-amber-400"></i>
+              <span>Çekiliş Ayarları</span>
+            </h3>
+            <div class="space-y-3">
+              <div>
+                <label for="settingEventTitle" class="block text-xs text-slate-400 mb-1">Etkinlik Başlığı</label>
+                <input id="settingEventTitle" type="text" maxlength="60" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label for="settingPrizeName" class="block text-xs text-slate-400 mb-1">Ödül Adı</label>
+                <input id="settingPrizeName" type="text" maxlength="60" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label for="settingAdminPin" class="block text-xs text-slate-400 mb-1">Yönetim Paneli Şifresi</label>
+                <input id="settingAdminPin" type="text" maxlength="20" placeholder="Örn: 1234" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+              </div>
+              <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+                <span class="text-xs text-slate-300">Kazanan tekrar çekilebilsin</span>
+                <input id="settingAllowRepeat" type="checkbox" class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+              </label>
+              <button id="lockAdminBtn" type="button" class="w-full py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-bold text-amber-300 transition inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                <span>Paneli Şimdi Kilitle</span>
+              </button>
+            </div>
+            <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2">
+              <button id="exportCsvBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>CSV İndir</span>
+              </button>
+              <button id="clearAllParticipantsBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 transition inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Tümünü Sil</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Manage Participants Table -->
+        <div class="lg:col-span-8 glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                <span>Kişi Yönetimi</span>
+                <span id="adminTableCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300">0</span>
+              </h3>
+              <p class="text-xs text-slate-400">Katılımcıları düzenleyebilir veya çekilişten çıkarabilirsiniz.</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="adminSearchInput" type="text" placeholder="Ad, soyad veya bilet no..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[520px] overflow-y-auto rounded-xl border border-slate-800/80">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-900/95 sticky top-0 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-3 px-4">Bilet</th>
+                  <th class="py-3 px-4">Ad Soyad</th>
+                  <th class="py-3 px-4 hidden sm:table-cell">Giriş</th>
+                  <th class="py-3 px-4 hidden md:table-cell">Saat</th>
+                  <th class="py-3 px-4 text-right">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody id="adminTableBody" class="divide-y divide-slate-800/70 text-sm">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fullscreen QR Modal -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl p-8 max-w-md w-full text-center space-y-5 relative animate-pop">
+      <button id="closeQrModalBtn" class="absolute top-4 right-4 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <h3 id="modalEventTitle" class="text-2xl font-black text-white">Yılbaşı Büyük Çekilişi</h3>
+      <p class="text-sm text-slate-400">Çekilişe katılmak için QR kodu okutun</p>
+      <div class="mx-auto w-72 h-72 bg-white p-5 rounded-3xl shadow-2xl flex items-center justify-center">
+        <div id="modalQrBox" class="qr-container w-full h-full"></div>
+      </div>
+      <p class="text-sm font-bold text-amber-300">Canlı Katılımcı: <span id="modalParticipantCount">0</span></p>
+    </div>
+  </div>
+
+  <!-- Bulk Add Modal -->
+  <div id="bulkModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-6 max-w-md w-full space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">Toplu Katılımcı Ekle</h3>
+        <button id="closeBulkModalBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400">Her satıra bir kişinin <strong>Ad Soyad</strong> bilgisini yazın:</p>
+      <textarea id="bulkTextarea" rows="6" placeholder="Ahmet Yılmaz&#10;Zeynep Kaya&#10;Mehmet Demir" class="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="cancelBulkBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">İptal</button>
+        <button id="confirmBulkBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950">Hepsini Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Participant Modal -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-6 max-w-sm w-full space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">Katılımcıyı Düzenle</h3>
+        <button id="closeEditModalBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="editParticipantForm" class="space-y-3">
+        <input type="hidden" id="editParticipantId" />
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Ad</label>
+          <input id="editFirstName" type="text" required maxlength="40" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Soyad</label>
+          <input id="editLastName" type="text" required maxlength="40" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Not / Birim</label>
+          <input id="editNote" type="text" maxlength="50" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelEditBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Vazgeç</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-bold text-white">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Clear All Modal -->
+  <div id="confirmClearModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-6 max-w-sm w-full space-y-4 animate-pop text-center">
+      <div class="w-12 h-12 mx-auto rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-white">Tüm Katılımcılar Silinsin mi?</h3>
+      <p class="text-xs text-slate-400">Bu işlem mevcut tüm katılımcıları ve kazanan geçmişini temizleyecektir.</p>
+      <div class="flex gap-2 justify-center pt-1">
+        <button id="cancelClearBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Vazgeç</button>
+        <button id="confirmClearBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-bold text-white">Evet, Temizle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Lock Modal -->
+  <div id="adminPinModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-6 max-w-sm w-full space-y-4 animate-pop text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-400 flex items-center justify-center">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Yönetim Paneli Kilitli</h3>
+        <p class="text-xs text-slate-400 mt-1">Devam etmek için yönetici şifresini girin (Varsayılan: <strong class="text-amber-300">1234</strong>).</p>
+      </div>
+      <form id="adminPinForm" class="space-y-3">
+        <input id="adminPinInput" type="password" inputmode="numeric" autocomplete="off" required placeholder="Şifre..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-center text-base tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        <p id="adminPinError" class="hidden text-xs font-semibold text-rose-400">Hatalı şifre, tekrar deneyin.</p>
+        <div class="flex gap-2">
+          <button id="cancelPinBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Vazgeç</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950">Kilidi Aç</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'cekilis_app_state_v1';
+
+      const defaultParticipants = [
+        { id: 1, ticket: 101, firstName: 'Ahmet', lastName: 'Yılmaz', note: 'Yazılım', method: 'QR', time: '14:05' },
+        { id: 2, ticket: 102, firstName: 'Zeynep', lastName: 'Kaya', note: 'Tasarım', method: 'QR', time: '14:08' },
+        { id: 3, ticket: 103, firstName: 'Mehmet', lastName: 'Demir', note: 'Pazarlama', method: 'QR', time: '14:12' },
+        { id: 4, ticket: 104, firstName: 'Elif', lastName: 'Şahin', note: 'İnsan Kaynakları', method: 'QR', time: '14:15' },
+        { id: 5, ticket: 105, firstName: 'Can', lastName: 'Öztürk', note: 'Finans', method: 'Yönetici', time: '14:19' },
+        { id: 6, ticket: 106, firstName: 'Selin', lastName: 'Arslan', note: 'Ürün', method: 'QR', time: '14:22' },
+        { id: 7, ticket: 107, firstName: 'Burak', lastName: 'Çelik', note: 'Operasyon', method: 'QR', time: '14:26' },
+        { id: 8, ticket: 108, firstName: 'Deniz', lastName: 'Aydın', note: 'Satış', method: 'Yönetici', time: '14:30' }
+      ];
+
+      let state = {
+        activeTab: 'lobby',
+        eventTitle: 'Yılbaşı Büyük Çekilişi',
+        prizeName: 'Sürpriz Büyük Ödül',
+        allowRepeatWinner: false,
+        soundEnabled: true,
+        adminPin: '1234',
+        adminUnlocked: false,
+        nextId: 9,
+        nextTicket: 109,
+        participants: [...defaultParticipants],
+        winners: [],
+        isDrawing: false
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.participants)) {
+            state = { ...state, ...parsed, isDrawing: false, adminUnlocked: false };
+          }
+        }
+      } catch (e) {}
+
+      if (window.location.hash === '#checkin') {
+        state.activeTab = 'checkin';
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            eventTitle: state.eventTitle,
+            prizeName: state.prizeName,
+            allowRepeatWinner: state.allowRepeatWinner,
+            soundEnabled: state.soundEnabled,
+            adminPin: state.adminPin,
+            nextId: state.nextId,
+            nextTicket: state.nextTicket,
+            participants: state.participants,
+            winners: state.winners
+          }));
+        } catch (e) {}
+      }
+
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.08) {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      }
+
+      function playFanfare() {
+        if (!state.soundEnabled) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => playTone(n, 0.35, 'triangle', 0.12), idx * 110);
+        });
+      }
+
+      function showToast(message, type = 'info', undoCallback = null) {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+          info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100'
+        };
+        toast.className = `pointer-events-auto rounded-xl border px-4 py-3 shadow-xl text-xs font-semibold flex items-center justify-between gap-3 animate-pop ${colors[type] || colors.info}`;
+        const span = document.createElement('span');
+        span.textContent = message;
+        toast.appendChild(span);
+
+        if (undoCallback) {
+          const undoBtn = document.createElement('button');
+          undoBtn.textContent = 'Geri Al';
+          undoBtn.className = 'px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white shrink-0';
+          undoBtn.addEventListener('click', () => {
+            undoCallback();
+            toast.remove();
+          });
+          toast.appendChild(undoBtn);
+        }
+
+        container.appendChild(toast);
+        setTimeout(() => {
+          if (toast.parentNode) toast.remove();
+        }, 4000);
+      }
+
+      function esc(str) {
+        const d = document.createElement('div');
+        d.textContent = str || '';
+        return d.innerHTML;
+      }
+
+      function getCurrentTime() {
+        const now = new Date();
+        return now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function renderQrCodes() {
+        const baseUrl = window.location.href.split('#')[0];
+        const qrTarget = baseUrl.length > 180 ? 'https://cekilis.app/#checkin' : `${baseUrl}#checkin`;
+        if (typeof qrcode === 'undefined') {
+          const size = 21;
+          let fallbackRects = '';
+          const drawFinder = (ox, oy) => {
+            fallbackRects += `<rect x="${ox}" y="${oy}" width="7" height="7" fill="#0f172a"/>`;
+            fallbackRects += `<rect x="${ox+1}" y="${oy+1}" width="5" height="5" fill="#ffffff"/>`;
+            fallbackRects += `<rect x="${ox+2}" y="${oy+2}" width="3" height="3" fill="#0f172a"/>`;
+          };
+          drawFinder(0, 0); drawFinder(14, 0); drawFinder(0, 14);
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const inFinder = (r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8);
+              if (!inFinder && ((r * 7 + c * 13 + r * c) % 3 === 0)) {
+                fallbackRects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0f172a"/>`;
+              }
+            }
+          }
+          const fbSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" class="w-full h-full"><rect width="${size}" height="${size}" fill="#ffffff"/>${fallbackRects}</svg>`;
+          document.getElementById('lobbyQrBox').innerHTML = fbSvg;
+          document.getElementById('modalQrBox').innerHTML = fbSvg;
+          return;
+        }
+        const qr = qrcode(0, 'M');
+        qr.addData(qrTarget);
+        qr.make();
+        const count = qr.getModuleCount();
+        let rects = '';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0f172a"/>`;
+            }
+          }
+        }
+        const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count} ${count}" shape-rendering="crispEdges" class="w-full h-full"><rect width="${count}" height="${count}" fill="#ffffff"/>${rects}</svg>`;
+        document.getElementById('lobbyQrBox').innerHTML = svgMarkup;
+        document.getElementById('modalQrBox').innerHTML = svgMarkup;
+      }
+
+      function addParticipant(firstName, lastName, note, method) {
+        const fn = firstName.trim();
+        const ln = lastName.trim();
+        if (!fn || !ln) return null;
+
+        const p = {
+          id: state.nextId++,
+          ticket: state.nextTicket++,
+          firstName: fn,
+          lastName: ln,
+          note: (note || '').trim(),
+          method: method || 'QR',
+          time: getCurrentTime()
+        };
+        state.participants.unshift(p);
+        saveState();
+        renderAll();
+        return p;
+      }
+
+      function removeParticipant(id) {
+        const idx = state.participants.findIndex(p => p.id === id);
+        if (idx === -1) return;
+        const removed = state.participants[idx];
+        state.participants.splice(idx, 1);
+        saveState();
+        renderAll();
+        showToast(`${removed.firstName} ${removed.lastName} çıkarıldı.`, 'info', () => {
+          state.participants.splice(idx, 0, removed);
+          saveState();
+          renderAll();
+        });
+      }
+
+      function openAdminPinModal() {
+        document.getElementById('adminPinError').classList.add('hidden');
+        document.getElementById('adminPinInput').value = '';
+        document.getElementById('adminPinModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('adminPinInput').focus(), 50);
+      }
+
+      function setActiveTab(tabName) {
+        if (state.isDrawing && tabName !== 'draw') {
+          showToast('Çekiliş devam ederken sekme değiştirilemez.', 'error');
+          return;
+        }
+        if (tabName === 'admin' && !state.adminUnlocked) {
+          openAdminPinModal();
+          return;
+        }
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-panel').forEach(el => {
+          el.classList.toggle('hidden', el.id !== `tab-${tabName}`);
+        });
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap bg-indigo-500 text-white shadow-md shadow-indigo-500/25'
+            : 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800/70';
+        });
+      }
+
+      function getEligibleParticipants() {
+        if (state.allowRepeatWinner) return [...state.participants];
+        const winnerIds = new Set(state.winners.map(w => w.id));
+        return state.participants.filter(p => !winnerIds.has(p.id));
+      }
+
+      function renderAll() {
+        const total = state.participants.length;
+        const qrCount = state.participants.filter(p => p.method === 'QR').length;
+        const manualCount = total - qrCount;
+        const eligible = getEligibleParticipants();
+
+        document.getElementById('headerEventTitle').textContent = state.eventTitle;
+        document.getElementById('modalEventTitle').textContent = state.eventTitle;
+        document.getElementById('checkinEventSubtitle').textContent = state.eventTitle;
+        document.getElementById('headerCountText').textContent = `${total} Katılımcı`;
+        document.getElementById('lobbyCountBadge').textContent = total;
+        document.getElementById('checkinTotalCount').textContent = total;
+        document.getElementById('modalParticipantCount').textContent = total;
+        document.getElementById('lobbyPrizeName').textContent = state.prizeName;
+        document.getElementById('drawPrizeDisplay').textContent = state.prizeName;
+        document.getElementById('drawEligibleCount').textContent = `${eligible.length} Kişi`;
+
+        document.getElementById('adminStatTotal').textContent = total;
+        document.getElementById('adminStatQr').textContent = qrCount;
+        document.getElementById('adminStatManual').textContent = manualCount;
+        document.getElementById('adminStatWinners').textContent = state.winners.length;
+        document.getElementById('adminTableCountBadge').textContent = total;
+
+        const titleInput = document.getElementById('settingEventTitle');
+        if (document.activeElement !== titleInput) titleInput.value = state.eventTitle;
+        const prizeInput = document.getElementById('settingPrizeName');
+        if (document.activeElement !== prizeInput) prizeInput.value = state.prizeName;
+        const pinInput = document.getElementById('settingAdminPin');
+        if (document.activeElement !== pinInput) pinInput.value = state.adminPin;
+        document.getElementById('settingAllowRepeat').checked = state.allowRepeatWinner;
+
+        document.getElementById('soundLabel').textContent = state.soundEnabled ? 'Ses Açık' : 'Ses Kapalı';
+        document.getElementById('soundIcon').setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+
+        const lobbySearch = document.getElementById('lobbySearchInput').value.trim().toLowerCase();
+        const lobbyFiltered = state.participants.filter(p =>
+          `${p.firstName} ${p.lastName} ${p.ticket}`.toLowerCase().includes(lobbySearch)
+        );
+        const lobbyGrid = document.getElementById('lobbyParticipantsGrid');
+        if (lobbyFiltered.length === 0) {
+          lobbyGrid.innerHTML = `
+            <div class="col-span-full py-12 text-center text-slate-500 text-sm">
+              ${total === 0 ? 'Henüz katılımcı yok. QR kodu okutarak ilk kaydı oluşturun!' : 'Aramanızla eşleşen katılımcı bulunamadı.'}
+            </div>`;
+        } else {
+          lobbyGrid.innerHTML = lobbyFiltered.map(p => `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800/90 hover:border-slate-700 transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">
+                  #${p.ticket}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-white truncate">${esc(p.firstName)} ${esc(p.lastName)}</p>
+                  <p class="text-[11px] text-slate-400 truncate">${p.note ? esc(p.note) + ' • ' : ''}${esc(p.time)}</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0 ${p.method === 'QR' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25' : 'bg-amber-500/15 text-amber-300 border border-amber-500/25'}">
+                ${esc(p.method)}
+              </span>
+            </div>
+          `).join('');
+        }
+
+        const adminSearch = document.getElementById('adminSearchInput').value.trim().toLowerCase();
+        const adminFiltered = state.participants.filter(p =>
+          `${p.firstName} ${p.lastName} ${p.note} ${p.ticket}`.toLowerCase().includes(adminSearch)
+        );
+        const tbody = document.getElementById('adminTableBody');
+        if (adminFiltered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-10 text-center text-slate-500 text-sm">
+                ${total === 0 ? 'Katılımcı listesi boş.' : 'Eşleşen katılımcı bulunamadı.'}
+              </td>
+            </tr>`;
+        } else {
+          tbody.innerHTML = adminFiltered.map(p => `
+            <tr class="hover:bg-slate-900/60 transition">
+              <td class="py-3 px-4 font-bold text-indigo-300">#${p.ticket}</td>
+              <td class="py-3 px-4">
+                <div class="font-semibold text-white">${esc(p.firstName)} ${esc(p.lastName)}</div>
+                ${p.note ? `<div class="text-xs text-slate-400">${esc(p.note)}</div>` : ''}
+              </td>
+              <td class="py-3 px-4 hidden sm:table-cell">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${p.method === 'QR' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">
+                  ${esc(p.method)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-slate-400 hidden md:table-cell">${esc(p.time)}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <button data-action="edit" data-id="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold mr-1 transition">
+                  Düzenle
+                </button>
+                <button data-action="remove" data-id="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold transition">
+                  Çıkar
+                </button>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        document.getElementById('winnersCountBadge').textContent = state.winners.length;
+        document.getElementById('clearWinnersBtn').classList.toggle('hidden', state.winners.length === 0);
+        const winnersBox = document.getElementById('winnersListContainer');
+        if (state.winners.length === 0) {
+          winnersBox.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-4 text-center">Henüz kazanan belirlenmedi.</p>`;
+        } else {
+          winnersBox.innerHTML = state.winners.map((w, i) => `
+            <div class="p-4 rounded-xl bg-gradient-to-br from-amber-500/15 to-orange-500/5 border border-amber-500/30 flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">
+                ${state.winners.length - i}.
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-white truncate">${esc(w.fullName)}</p>
+                <p class="text-xs text-amber-300 truncate">#${w.ticket} • ${esc(w.prize)}</p>
+                <p class="text-[11px] text-slate-400">${esc(w.drawnAt)}</p>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('startDrawBtn').disabled = state.isDrawing || eligible.length === 0;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      let drawTimer = null;
+      function runSuspenseDraw() {
+        const eligible = getEligibleParticipants();
+        if (eligible.length === 0 || state.isDrawing) {
+          showToast('Çekiliş için uygun katılımcı bulunmuyor.', 'error');
+          return;
+        }
+
+        if (drawTimer) clearTimeout(drawTimer);
+        state.isDrawing = true;
+        document.getElementById('startDrawBtn').disabled = true;
+
+        const durationSec = parseInt(document.getElementById('suspenseSelect').value, 10) || 8;
+        const spotlightBox = document.getElementById('spotlightBox');
+        const countdownEl = document.getElementById('countdownNumber');
+        const ticketTagEl = document.getElementById('rollingTicketTag');
+        const nameEl = document.getElementById('rollingNameDisplay');
+        const subtextEl = document.getElementById('rollingSubtext');
+        const statusText = document.getElementById('drawStatusText');
+        const progressWrap = document.getElementById('suspenseProgressWrap');
+
+        spotlightBox.classList.remove('glow-amber', 'border-amber-400');
+        spotlightBox.classList.add('border-indigo-500/60');
+        ticketTagEl.classList.add('hidden');
+        nameEl.classList.add('hidden');
+        subtextEl.classList.add('hidden');
+        countdownEl.classList.remove('hidden');
+        progressWrap.classList.add('hidden');
+
+        let count = 3;
+        countdownEl.textContent = count;
+        statusText.textContent = 'Geri sayım başladı...';
+        playTone(440, 0.15, 'sine', 0.1);
+
+        const countInterval = setInterval(() => {
+          count--;
+          if (count > 0) {
+            countdownEl.textContent = count;
+            playTone(440 + (3 - count) * 80, 0.15, 'sine', 0.1);
+          } else {
+            clearInterval(countInterval);
+            countdownEl.classList.add('hidden');
+            nameEl.classList.remove('hidden');
+            ticketTagEl.classList.remove('hidden');
+            subtextEl.classList.remove('hidden');
+            progressWrap.classList.remove('hidden');
+            startRollingPhase(eligible, durationSec);
+          }
+        }, 850);
+      }
+
+      function startRollingPhase(eligible, durationSec) {
+        const nameEl = document.getElementById('rollingNameDisplay');
+        const ticketTagEl = document.getElementById('rollingTicketTag');
+        const subtextEl = document.getElementById('rollingSubtext');
+        const statusText = document.getElementById('drawStatusText');
+        const progressBar = document.getElementById('suspenseProgressBar');
+        const phaseText = document.getElementById('suspensePhaseText');
+
+        const arr = new Uint32Array(1);
+        let winnerIdx;
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+          winnerIdx = arr[0] % eligible.length;
+        } else {
+          winnerIdx = Math.floor(Math.random() * eligible.length);
+        }
+        const winner = eligible[winnerIdx];
+
+        const totalMs = durationSec * 1000;
+        const startTime = Date.now();
+        let lastIdx = -1;
+
+        statusText.textContent = 'Heyecan dorukta! Kazanan aranıyor...';
+        subtextEl.textContent = 'İsimler hızla dönüyor, birazdan yavaşlayacak...';
+
+        function step() {
+          const elapsed = Date.now() - startTime;
+          const progress = Math.min(1, elapsed / totalMs);
+          progressBar.style.width = `${Math.round(progress * 100)}%`;
+
+          if (progress < 0.4) {
+            phaseText.textContent = 'İsimler karıştırılıyor...';
+          } else if (progress < 0.75) {
+            phaseText.textContent = 'Eleme hızlanıyor, heyecan artıyor!';
+            subtextEl.textContent = 'Kim kazanacak? Son saniyelere giriliyor...';
+          } else {
+            phaseText.textContent = 'Son saniyeler... Nefesler tutuldu!';
+            subtextEl.textContent = 'Az kaldı, kazanan açıklanmak üzere!';
+          }
+
+          if (progress < 1) {
+            let randIdx = Math.floor(Math.random() * eligible.length);
+            if (eligible.length > 1 && randIdx === lastIdx) {
+              randIdx = (randIdx + 1) % eligible.length;
+            }
+            lastIdx = randIdx;
+            const current = eligible[randIdx];
+            ticketTagEl.textContent = `#${current.ticket}`;
+            nameEl.textContent = `${current.firstName} ${current.lastName}`;
+
+            playTone(300 + progress * 420, 0.05, 'triangle', 0.05);
+
+            const delay = 55 + Math.pow(progress, 2.4) * 340;
+            drawTimer = setTimeout(step, delay);
+          } else {
+            phaseText.textContent = 'Ve kazanan...';
+            statusText.textContent = 'Kazanan belirleniyor!';
+            drawTimer = setTimeout(() => revealWinner(winner), 850);
+          }
+        }
+
+        step();
+      }
+
+      function revealWinner(winner) {
+        const spotlightBox = document.getElementById('spotlightBox');
+        const ticketTagEl = document.getElementById('rollingTicketTag');
+        const nameEl = document.getElementById('rollingNameDisplay');
+        const subtextEl = document.getElementById('rollingSubtext');
+        const statusText = document.getElementById('drawStatusText');
+        const progressWrap = document.getElementById('suspenseProgressWrap');
+
+        spotlightBox.classList.remove('border-indigo-500/60');
+        spotlightBox.classList.add('border-amber-400', 'glow-amber');
+        ticketTagEl.textContent = `KAZANAN BİLET #${winner.ticket}`;
+        nameEl.textContent = `${winner.firstName} ${winner.lastName}`;
+        nameEl.classList.add('animate-pop');
+        subtextEl.textContent = `Tebrikler! "${state.prizeName}" ödülünün sahibi oldu!`;
+        statusText.textContent = 'Tebrikler! Kazanan Açıklandı!';
+        progressWrap.classList.add('hidden');
+
+        state.winners.unshift({
+          id: winner.id,
+          ticket: winner.ticket,
+          fullName: `${winner.firstName} ${winner.lastName}`,
+          prize: state.prizeName,
+          drawnAt: getCurrentTime()
+        });
+        state.isDrawing = false;
+        saveState();
+        renderAll();
+        playFanfare();
+
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 } });
+          setTimeout(() => confetti({ particleCount: 70, angle: 60, spread: 55, origin: { x: 0 } }), 250);
+          setTimeout(() => confetti({ particleCount: 70, angle: 120, spread: 55, origin: { x: 1 } }), 400);
+        }
+      }
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('simulateScanBtn').addEventListener('click', () => setActiveTab('checkin'));
+      document.getElementById('goToDrawFromLobby').addEventListener('click', () => setActiveTab('draw'));
+
+      document.getElementById('fullscreenQrBtn').addEventListener('click', () => {
+        document.getElementById('qrModal').classList.remove('hidden');
+      });
+      document.getElementById('closeQrModalBtn').addEventListener('click', () => {
+        document.getElementById('qrModal').classList.add('hidden');
+      });
+
+      document.getElementById('lobbySearchInput').addEventListener('input', renderAll);
+      document.getElementById('adminSearchInput').addEventListener('input', renderAll);
+
+      document.getElementById('checkinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fn = document.getElementById('checkinFirstName').value;
+        const ln = document.getElementById('checkinLastName').value;
+        const note = document.getElementById('checkinNote').value;
+        const p = addParticipant(fn, ln, note, 'QR');
+        if (!p) return;
+
+        document.getElementById('checkinForm').classList.add('hidden');
+        document.getElementById('checkinSuccessCard').classList.remove('hidden');
+        document.getElementById('ticketHolderName').textContent = `${p.firstName} ${p.lastName}`;
+        document.getElementById('ticketNumberDisplay').textContent = `#${p.ticket}`;
+        playTone(660, 0.2, 'triangle', 0.1);
+        showToast(`${p.firstName} ${p.lastName} çekilişe katıldı!`, 'success');
+      });
+
+      document.getElementById('checkinAnotherBtn').addEventListener('click', () => {
+        document.getElementById('checkinForm').reset();
+        document.getElementById('checkinSuccessCard').classList.add('hidden');
+        document.getElementById('checkinForm').classList.remove('hidden');
+      });
+
+      document.getElementById('checkinViewListBtn').addEventListener('click', () => {
+        document.getElementById('checkinForm').reset();
+        document.getElementById('checkinSuccessCard').classList.add('hidden');
+        document.getElementById('checkinForm').classList.remove('hidden');
+        setActiveTab('lobby');
+      });
+
+      document.getElementById('adminAddForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fn = document.getElementById('adminAddFirstName').value;
+        const ln = document.getElementById('adminAddLastName').value;
+        const note = document.getElementById('adminAddNote').value;
+        const p = addParticipant(fn, ln, note, 'Yönetici');
+        if (!p) return;
+        e.target.reset();
+        showToast(`${p.firstName} ${p.lastName} listeye eklendi.`, 'success');
+      });
+
+      document.getElementById('adminTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = parseInt(btn.dataset.id, 10);
+        const action = btn.dataset.action;
+        if (action === 'remove') {
+          removeParticipant(id);
+        } else if (action === 'edit') {
+          const p = state.participants.find(item => item.id === id);
+          if (!p) return;
+          document.getElementById('editParticipantId').value = p.id;
+          document.getElementById('editFirstName').value = p.firstName;
+          document.getElementById('editLastName').value = p.lastName;
+          document.getElementById('editNote').value = p.note || '';
+          document.getElementById('editModal').classList.remove('hidden');
+        }
+      });
+
+      function closeEditModal() {
+        document.getElementById('editModal').classList.add('hidden');
+      }
+      document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+      document.getElementById('editParticipantForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = parseInt(document.getElementById('editParticipantId').value, 10);
+        const p = state.participants.find(item => item.id === id);
+        if (!p) return;
+        p.firstName = document.getElementById('editFirstName').value.trim();
+        p.lastName = document.getElementById('editLastName').value.trim();
+        p.note = document.getElementById('editNote').value.trim();
+        saveState();
+        renderAll();
+        closeEditModal();
+        showToast('Katılımcı bilgileri güncellendi.', 'success');
+      });
+
+      function closeBulkModal() {
+        document.getElementById('bulkModal').classList.add('hidden');
+      }
+      document.getElementById('openBulkAddBtn').addEventListener('click', () => {
+        document.getElementById('bulkModal').classList.remove('hidden');
+      });
+      document.getElementById('closeBulkModalBtn').addEventListener('click', closeBulkModal);
+      document.getElementById('cancelBulkBtn').addEventListener('click', closeBulkModal);
+      document.getElementById('confirmBulkBtn').addEventListener('click', () => {
+        const lines = document.getElementById('bulkTextarea').value.split('\n').map(l => l.trim()).filter(Boolean);
+        let addedCount = 0;
+        lines.forEach(line => {
+          const parts = line.split(/\s+/);
+          if (parts.length >= 2) {
+            const ln = parts.pop();
+            const fn = parts.join(' ');
+            addParticipant(fn, ln, '', 'Yönetici');
+            addedCount++;
+          } else if (parts.length === 1) {
+            addParticipant(parts[0], '-', '', 'Yönetici');
+            addedCount++;
+          }
+        });
+        document.getElementById('bulkTextarea').value = '';
+        closeBulkModal();
+        if (addedCount > 0) {
+          showToast(`${addedCount} katılımcı toplu olarak eklendi.`, 'success');
+        }
+      });
+
+      document.getElementById('settingEventTitle').addEventListener('input', (e) => {
+        state.eventTitle = e.target.value || 'Büyük Çekiliş';
+        saveState();
+        renderAll();
+      });
+      document.getElementById('settingPrizeName').addEventListener('input', (e) => {
+        state.prizeName = e.target.value || 'Sürpriz Ödül';
+        saveState();
+        renderAll();
+      });
+      document.getElementById('settingAdminPin').addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        if (val) {
+          state.adminPin = val;
+          saveState();
+        }
+      });
+      document.getElementById('settingAllowRepeat').addEventListener('change', (e) => {
+        state.allowRepeatWinner = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById('lockAdminBtn').addEventListener('click', () => {
+        state.adminUnlocked = false;
+        setActiveTab('lobby');
+        showToast('Yönetim paneli kilitlendi.', 'info');
+      });
+      document.getElementById('cancelPinBtn').addEventListener('click', () => {
+        document.getElementById('adminPinModal').classList.add('hidden');
+      });
+      document.getElementById('adminPinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entered = document.getElementById('adminPinInput').value;
+        if (entered === state.adminPin) {
+          state.adminUnlocked = true;
+          document.getElementById('adminPinModal').classList.add('hidden');
+          setActiveTab('admin');
+          showToast('Yönetim paneli kilidi açıldı.', 'success');
+        } else {
+          document.getElementById('adminPinError').classList.remove('hidden');
+          document.getElementById('adminPinInput').select();
+        }
+      });
+
+      document.getElementById('clearAllParticipantsBtn').addEventListener('click', () => {
+        document.getElementById('confirmClearModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelClearBtn').addEventListener('click', () => {
+        document.getElementById('confirmClearModal').classList.add('hidden');
+      });
+      document.getElementById('confirmClearBtn').addEventListener('click', () => {
+        state.participants = [];
+        state.winners = [];
+        saveState();
+        renderAll();
+        document.getElementById('confirmClearModal').classList.add('hidden');
+        showToast('Tüm katılımcılar ve kazananlar temizlendi.', 'info');
+      });
+
+      document.getElementById('clearWinnersBtn').addEventListener('click', () => {
+        state.winners = [];
+        saveState();
+        renderAll();
+        showToast('Kazanan geçmişi temizlendi.', 'info');
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const header = 'Bilet No,Ad,Soyad,Not,Giris Yontemi,Saat\n';
+        const rows = state.participants.map(p =>
+          `${p.ticket},"${p.firstName.replace(/"/g, '""')}","${p.lastName.replace(/"/g, '""')}","${(p.note || '').replace(/"/g, '""')}",${p.method},${p.time}`
+        ).join('\n');
+        const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'cekilis_katilimcilari.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Katılımcı listesi CSV olarak indirildi.', 'success');
+      });
+
+      document.getElementById('startDrawBtn').addEventListener('click', runSuspenseDraw);
+
+      document.getElementById('quickAdminBtn').addEventListener('click', () => {
+        setActiveTab(state.activeTab === 'admin' ? 'lobby' : 'admin');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+        if ((e.key === 'y' || e.key === 'Y') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          setActiveTab(state.activeTab === 'admin' ? 'lobby' : 'admin');
+        }
+      });
+
+      renderQrCodes();
+      setActiveTab(state.activeTab);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
